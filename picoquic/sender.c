@@ -3780,7 +3780,6 @@ int picoquic_prepare_packet_ex(picoquic_cnx_t* cnx,
             }
 
             if (is_initial_sent &&
-                cnx->cnx_state < picoquic_state_client_almost_ready &&
                 coalesced_packet_size > 0 &&
                 coalesced_packet_size < PICOQUIC_ENFORCED_INITIAL_MTU) {
                 /* Padding is needed */
