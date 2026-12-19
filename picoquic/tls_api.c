@@ -1053,6 +1053,20 @@ static int public_random_index = 0;
 static const uint64_t public_random_multiplier = 1181783497276652981ull;
 static uint64_t public_random_obfuscator = 0x5555555555555555ull;
 
+/* The state above is shared by every QUIC context in the process, and each may run on its own thread,
+ * so every use of it holds this lock. */
+#ifdef _WINDOWS
+static SRWLOCK public_random_lock = SRWLOCK_INIT;
+#define public_random_take() AcquireSRWLockExclusive(&public_random_lock)
+#define public_random_give() ReleaseSRWLockExclusive(&public_random_lock)
+#else
+#include <pthread.h>
+static pthread_mutex_t public_random_lock = PTHREAD_MUTEX_INITIALIZER;
+#define public_random_take() (void)pthread_mutex_lock(&public_random_lock)
+#define public_random_give() (void)pthread_mutex_unlock(&public_random_lock)
+#endif
+
+/* Called with the lock held. */
 static uint64_t picoquic_public_random_step(void)
 {
     uint64_t s1;
@@ -1068,13 +1082,17 @@ static uint64_t picoquic_public_random_step(void)
 
 uint64_t picoquic_public_random_64(void)
 {
-    uint64_t s1 = picoquic_public_random_step();
+    uint64_t s1;
+    public_random_take();
+    s1 = picoquic_public_random_step();
     s1 *= public_random_multiplier;
     s1 ^= public_random_obfuscator;
+    public_random_give();
     return s1;
 }
 
-void picoquic_public_random_seed_64(uint64_t seed, int reset)
+/* Called with the lock held. */
+static void picoquic_public_random_seed_held(uint64_t seed, int reset)
 {
     if (reset) {
         public_random_index = 0;
@@ -1091,14 +1109,22 @@ void picoquic_public_random_seed_64(uint64_t seed, int reset)
     }
 }
 
+void picoquic_public_random_seed_64(uint64_t seed, int reset)
+{
+    public_random_take();
+    picoquic_public_random_seed_held(seed, reset);
+    public_random_give();
+}
 
 void picoquic_public_random_seed(picoquic_quic_t* quic)
 {
     uint64_t seed[3];
     picoquic_crypto_random(quic, &seed, sizeof(seed));
 
-    picoquic_public_random_seed_64(seed[0], 0);
+    public_random_take();
+    picoquic_public_random_seed_held(seed[0], 0);
     public_random_obfuscator = seed[1];
+    public_random_give();
 }
 
 void picoquic_public_random(void* buf, size_t len)
