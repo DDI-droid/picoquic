@@ -3458,12 +3458,13 @@ int picoquic_prepare_segment(picoquic_cnx_t* cnx, picoquic_path_t* path_x, picoq
         /* The fast path is only valid for the second to last packets of
         * a batch. The various optional frames are handled in the first packet
         * of the batch, allowing for streamlined processing of the next
-        * packets */
+        * packets. It sets no loss recovery or ACK timer, so when it has
+        * nothing to send the full path runs and sets them. */
         if (!is_first_in_batch && path_x->first_tuple->challenge_verified != 0 &&
             !path_x->is_multipath_probe_needed && !path_x->is_pto_required) {
             ret = picoquic_prepare_packet_ready_fast(cnx, path_x, packet, current_time, send_buffer, send_buffer_max, send_length, next_wake_time);
         }
-        else {
+        if (ret == 0 && packet->length == 0) {
             ret = picoquic_prepare_packet_ready(cnx, path_x, packet, current_time, send_buffer, send_buffer_max, send_length, next_wake_time);
         }
         break;
