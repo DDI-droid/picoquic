@@ -3369,6 +3369,19 @@ static int picoquic_prepare_packet_ready_fast(picoquic_cnx_t* cnx, picoquic_path
         0 /* is_challenge_padding_needed */, checksum_overhead, send_buffer_min_max);
 }
 
+/* Set the loss recovery timer, as the full path does before it prepares a packet. */
+static void picoquic_set_loss_recovery_timer(picoquic_cnx_t* cnx, uint64_t current_time, uint64_t* next_wake_time)
+{
+    for (int i = 0; i < (cnx->is_multipath_enabled ? cnx->nb_paths : 1); i++) {
+        picoquic_packet_t* first = (cnx->is_multipath_enabled) ?
+            cnx->path[i]->pkt_ctx.pending_first :
+            cnx->pkt_ctx[picoquic_packet_context_application].pending_first;
+        if (first != NULL) {
+            picoquic_set_wake_up_from_packet_retransmit(cnx, first, current_time, next_wake_time);
+        }
+    }
+}
+
 static int picoquic_check_idle_timer(picoquic_cnx_t* cnx, uint64_t* next_wake_time, uint64_t current_time)
 {
     int ret = 0;
@@ -3458,13 +3471,16 @@ int picoquic_prepare_segment(picoquic_cnx_t* cnx, picoquic_path_t* path_x, picoq
         /* The fast path is only valid for the second to last packets of
         * a batch. The various optional frames are handled in the first packet
         * of the batch, allowing for streamlined processing of the next
-        * packets. It sets no loss recovery or ACK timer, so when it has
-        * nothing to send the full path runs and sets them. */
+        * packets. It sets no loss recovery timer, so this is done when it
+        * has nothing to send and the batch ends. */
         if (!is_first_in_batch && path_x->first_tuple->challenge_verified != 0 &&
             !path_x->is_multipath_probe_needed && !path_x->is_pto_required) {
             ret = picoquic_prepare_packet_ready_fast(cnx, path_x, packet, current_time, send_buffer, send_buffer_max, send_length, next_wake_time);
+            if (ret == 0 && packet->length == 0) {
+                picoquic_set_loss_recovery_timer(cnx, current_time, next_wake_time);
+            }
         }
-        if (ret == 0 && packet->length == 0) {
+        else {
             ret = picoquic_prepare_packet_ready(cnx, path_x, packet, current_time, send_buffer, send_buffer_max, send_length, next_wake_time);
         }
         break;

@@ -166,9 +166,6 @@ static picoquic_packet_t* picoquic_process_lost_packet(picoquic_cnx_t* cnx, pico
     size_t* length, int* packet_is_pure_ack, size_t * header_length);
 
 
-static void picoquic_set_wake_up_from_packet_retransmit(
-    picoquic_cnx_t* cnx, picoquic_packet_t* old_p, uint64_t current_time, uint64_t* next_wake_time);
-
 int picoquic_retransmit_needed(picoquic_cnx_t* cnx,
     picoquic_packet_context_enum pc,
     picoquic_path_t* path_x, uint64_t current_time, uint64_t* next_wake_time,
@@ -651,7 +648,7 @@ static int picoquic_is_packet_probably_lost(picoquic_cnx_t* cnx,
     return is_probably_lost;
 }
 
-static void picoquic_set_wake_up_from_packet_retransmit(
+void picoquic_set_wake_up_from_packet_retransmit(
     picoquic_cnx_t * cnx, picoquic_packet_t * old_p, uint64_t current_time, uint64_t * next_wake_time)
 {
     uint64_t next_retransmit_time = *next_wake_time;

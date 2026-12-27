@@ -2121,6 +2121,7 @@ int picoquic_copy_before_retransmit(picoquic_packet_t * old_p,
 void picoquic_update_ack_probe_state(picoquic_path_t* path_x, int is_ack_eliciting, uint64_t current_time);
 int picoquic_is_ack_probe_needed(picoquic_path_t* path_x, uint64_t current_time);
 int picoquic_retransmit_needed(picoquic_cnx_t* cnx, picoquic_packet_context_enum pc, picoquic_path_t* path_x, uint64_t current_time, uint64_t* next_wake_time, picoquic_packet_t* packet, size_t send_buffer_max, size_t* header_length);
+void picoquic_set_wake_up_from_packet_retransmit(picoquic_cnx_t* cnx, picoquic_packet_t* old_p, uint64_t current_time, uint64_t* next_wake_time);
 
 void picoquic_set_ack_needed(picoquic_cnx_t* cnx, uint64_t current_time, picoquic_packet_context_enum pc,
     picoquic_path_t * path_x, int is_immediate_ack_required);
